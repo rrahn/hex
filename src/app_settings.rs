@@ -188,8 +188,9 @@ pub fn env_hex_experimental_mic() -> bool {
         .is_some_and(|v| matches!(v.trim(), "1" | "true" | "TRUE" | "yes"))
 }
 
-/// Where Linux and Windows run the speech model (#856): Auto picks a GPU
-/// unless it failed before under its current driver, then the CPU.
+/// Where the speech model runs (#856). On Linux and Windows, Auto picks a GPU
+/// unless it failed before under its current driver, then the CPU; on macOS
+/// Auto picks Metal on Apple silicon and the CPU on Intel Macs.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TranscriptionDevice {
@@ -897,6 +898,8 @@ impl AppSettings {
         INDICATOR_POSITION.store(self.indicator_position as u8, Ordering::Relaxed);
         #[cfg(not(target_os = "macos"))]
         crate::transcription::local_transcriber::set_device(self.transcription_device);
+        #[cfg(target_os = "macos")]
+        crate::parakeet::device::set_device(self.transcription_device);
         RECORDING_DUCK_VOLUME.store(self.recording_duck_volume.to_bits(), Ordering::Relaxed);
         RECORDING_AUDIO_BEHAVIOR.store(self.recording_audio_behavior.encoded(), Ordering::Relaxed);
         PAUSE_BROWSER_MEDIA.store(self.pause_browser_media, Ordering::Relaxed);

@@ -358,10 +358,14 @@ fn general(ui: &Ui, c: &mut Catalog) {
             .about(tr("When you fix a name in text Hex just pasted, Hex adds the corrected spelling to Vocabulary"))
             .keywords("fix spelling vocabulary auto learn");
     }
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
-    if caps.os != platform::Os::Macos {
+    #[cfg(any(
+        target_os = "windows",
+        target_os = "linux",
+        all(target_os = "macos", target_arch = "x86_64")
+    ))]
+    if caps.os != platform::Os::Macos || cfg!(target_os = "macos") {
         c.add(g, "speech-engine", dictation, tr_both("Speech engine"))
-            .keywords("gpu cpu vulkan cuda acceleration backend");
+            .keywords("gpu cpu vulkan cuda metal acceleration backend");
     }
     c.add(g, "indicator", dictation, tr_both("Recording indicator"))
         .about(tr("Dictation HUD"))

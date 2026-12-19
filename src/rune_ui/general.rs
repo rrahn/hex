@@ -830,9 +830,14 @@ fn dictation(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> Vec<CardRow> {
             .into(),
         );
     }
-    // macOS runs its models on Metal or Apple's speech engine.
-    #[cfg(any(target_os = "linux", target_os = "windows"))]
-    if ui.platform.caps.os != super::platform::Os::Macos {
+    // macOS runs its models on Metal or Apple's speech engine; Intel Macs
+    // also offer the CPU, as Metal there can return garbage.
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "windows",
+        all(target_os = "macos", target_arch = "x86_64")
+    ))]
+    if ui.platform.caps.os != super::platform::Os::Macos || cfg!(target_os = "macos") {
         rows.push(speech_engine_row(ui, p, layer));
     }
     if v2 {
@@ -1239,7 +1244,11 @@ pub(super) fn disclosure_link(
 
 /// Where the speech model runs (#856): Auto, GPU or CPU, and why this
 /// process runs on the CPU after a GPU failed.
-#[cfg(any(target_os = "linux", target_os = "windows"))]
+#[cfg(any(
+    target_os = "linux",
+    target_os = "windows",
+    all(target_os = "macos", target_arch = "x86_64")
+))]
 fn speech_engine_row(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> CardRow {
     use crate::app_settings::TranscriptionDevice;
     let device = ui.settings.transcription_device;
@@ -1273,6 +1282,23 @@ fn speech_engine_row(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> CardRow {
         },
         layer,
     );
+    let note = speech_engine_note(ui, device);
+    icon_row(
+        p,
+        "speech-engine",
+        // Its own icon: the wave is Speech model's, a card above.
+        &ZAP,
+        tr("Speech engine"),
+        note.as_deref(),
+        control,
+    )
+    .into()
+}
+
+/// Why Linux and Windows run speech where they do, when that isn't the choice.
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+fn speech_engine_note(ui: &Ui, device: crate::app_settings::TranscriptionDevice) -> Option<String> {
+    use crate::app_settings::TranscriptionDevice;
     // Fixtures never read this machine's GPU record.
     let failed = (ui.live() && device == TranscriptionDevice::Auto)
         .then(crate::transcription::gpu_health::current)
@@ -1320,21 +1346,18 @@ fn speech_engine_row(ui: &Ui, p: Paint, layer: &mut Vec<El>) -> CardRow {
             &[("device", failure.device.as_str())],
         )
     });
-    let note = vulkan_note
+    vulkan_note
         .or(restart_note)
         .or(crash_note)
         .or(out_of_memory_note)
-        .or(failed_note);
-    icon_row(
-        p,
-        "speech-engine",
-        // Its own icon: the wave is Speech model's, a card above.
-        &ZAP,
-        tr("Speech engine"),
-        note.as_deref(),
-        control,
-    )
-    .into()
+        .or(failed_note)
+}
+
+/// A Mac loads models where Speech engine said at launch.
+#[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+fn speech_engine_note(ui: &Ui, device: crate::app_settings::TranscriptionDevice) -> Option<String> {
+    (ui.live() && crate::parakeet::device::needs_restart(device))
+        .then(|| tr("Turns on when Hex restarts").to_owned())
 }
 
 /// An icon row choosing one of `labels` from a quiet select.

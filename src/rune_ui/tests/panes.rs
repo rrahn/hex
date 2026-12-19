@@ -108,11 +108,12 @@ fn settings_rows_follow_each_os() {
     ] {
         assert!(!present(&mac, key), "macOS General has no {key}");
     }
-    // macOS runs its models on Metal or Apple's speech engine: no Speech
-    // engine row, and no GPU fallback to explain.
-    assert!(
-        !present(&mac, "speech-engine"),
-        "macOS has no Speech engine row"
+    // macOS runs its models on Metal or Apple's speech engine; only an
+    // Intel Mac build offers the CPU, as Metal there can return garbage.
+    assert_eq!(
+        present(&mac, "speech-engine"),
+        cfg!(all(target_os = "macos", target_arch = "x86_64")),
+        "only an Intel Mac build has a Speech engine row on macOS"
     );
 
     let mut windows = runtime("windows-settings", true, TALL_SIZE);

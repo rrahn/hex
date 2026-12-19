@@ -8,7 +8,7 @@ use std::thread;
 use std::time::Instant;
 
 use color_eyre::eyre::{Result, WrapErr, eyre};
-use transcribe_cpp::{Backend, Model, ModelOptions, RunOptions, TimestampKind};
+use transcribe_cpp::{Model, ModelOptions, RunOptions, TimestampKind};
 
 use crate::continuation::InputActivity;
 use crate::dictation::context::ContextSnapshot;
@@ -232,6 +232,7 @@ impl JobControl {
     }
 }
 
+pub(crate) mod device;
 mod hotkey;
 mod ordered;
 mod process_text;
@@ -1290,10 +1291,11 @@ impl Parakeet {
         } else {
             transcribe_cpp::disable_logging();
         }
+        let backend = device::backend();
         let model = Model::load_with(
             model_path,
             &ModelOptions {
-                backend: Backend::Metal,
+                backend,
                 ..Default::default()
             },
         )
@@ -1304,9 +1306,10 @@ impl Parakeet {
             )
         })?;
         let device = model.device()?;
-        if device.kind != "metal" {
+        let expected = device::expected_kind(backend);
+        if device.kind != expected {
             return Err(eyre!(
-                "transcription model selected {} ({}) instead of Metal",
+                "transcription model selected {} ({}) instead of {expected}",
                 device.kind,
                 device.name
             ));
